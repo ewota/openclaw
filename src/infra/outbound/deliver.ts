@@ -110,38 +110,48 @@ function createPluginHandler(
   params: ChannelHandlerParams & { outbound?: ChannelOutboundAdapter },
 ): ChannelHandler | null {
   const outbound = params.outbound;
-  if (!outbound?.sendText || !outbound?.sendMedia) {
+  if (!outbound?.sendText) {
     return null;
   }
+  const sendTextAdapter = outbound.sendText;
+  const sendMediaAdapter = outbound.sendMedia;
+  const sendPayloadAdapter = outbound.sendPayload;
   const baseCtx = createChannelOutboundContextBase(params);
-  const sendText = outbound.sendText;
-  const sendMedia = outbound.sendMedia;
+  const sendText = async (text: string) =>
+    sendTextAdapter({
+      ...baseCtx,
+      text,
+    });
+  const sendMedia = async (caption: string, mediaUrl: string) => {
+    if (mediaUrl) {
+      if (!sendMediaAdapter) {
+        throw new Error("This channel does not support media messages.");
+      }
+      return sendMediaAdapter({
+        ...baseCtx,
+        text: caption,
+        mediaUrl,
+      });
+    }
+    return sendText(caption);
+  };
   const chunker = outbound.chunker ?? null;
   const chunkerMode = outbound.chunkerMode;
   return {
     chunker,
     chunkerMode,
     textChunkLimit: outbound.textChunkLimit,
-    sendPayload: outbound.sendPayload
+    sendPayload: sendPayloadAdapter
       ? async (payload) =>
-          outbound.sendPayload!({
+          sendPayloadAdapter({
             ...baseCtx,
             text: payload.text ?? "",
             mediaUrl: payload.mediaUrl,
             payload,
           })
       : undefined,
-    sendText: async (text) =>
-      sendText({
-        ...baseCtx,
-        text,
-      }),
-    sendMedia: async (caption, mediaUrl) =>
-      sendMedia({
-        ...baseCtx,
-        text: caption,
-        mediaUrl,
-      }),
+    sendText: async (text) => sendText(text),
+    sendMedia: async (caption, mediaUrl) => sendMedia(caption, mediaUrl ?? ""),
   };
 }
 

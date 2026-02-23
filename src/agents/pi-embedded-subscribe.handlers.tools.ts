@@ -23,6 +23,13 @@ import { normalizeToolName } from "./tool-policy.js";
 /** Track tool execution start times and args for after_tool_call hook */
 const toolStartData = new Map<string, { startTime: number; args: unknown }>();
 
+function toRecord(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  return value as Record<string, unknown>;
+}
+
 function isCronAddAction(args: unknown): boolean {
   if (!args || typeof args !== "object") {
     return false;
@@ -142,12 +149,13 @@ export async function handleToolExecutionStart(
   const toolName = normalizeToolName(rawToolName);
   const toolCallId = String(evt.toolCallId);
   const args = evt.args;
+  const argsRecord = toRecord(args);
 
   // Track start time and args for after_tool_call hook
   toolStartData.set(toolCallId, { startTime: Date.now(), args });
 
   if (toolName === "read") {
-    const record = args && typeof args === "object" ? (args as Record<string, unknown>) : {};
+    const record = argsRecord ?? {};
     const filePathValue =
       typeof record.path === "string"
         ? record.path
@@ -170,20 +178,22 @@ export async function handleToolExecutionStart(
   );
 
   const shouldEmitToolEvents = ctx.shouldEmitToolResult();
+  const startEventData = {
+    phase: "start",
+    name: toolName,
+    toolCallId,
+    ...(argsRecord ? { args: argsRecord } : {}),
+    ...(meta ? { meta: { summary: meta } } : {}),
+  };
   emitAgentEvent({
     runId: ctx.params.runId,
     stream: "tool",
-    data: {
-      phase: "start",
-      name: toolName,
-      toolCallId,
-      args: args as Record<string, unknown>,
-    },
+    data: startEventData,
   });
   // Best-effort typing signal; do not block tool summaries on slow emitters.
   void ctx.params.onAgentEvent?.({
     stream: "tool",
-    data: { phase: "start", name: toolName, toolCallId },
+    data: startEventData,
   });
 
   if (
@@ -231,23 +241,20 @@ export function handleToolExecutionUpdate(
   const toolCallId = String(evt.toolCallId);
   const partial = evt.partialResult;
   const sanitized = sanitizeToolResult(partial);
+  const updateEventData = {
+    phase: "update",
+    name: toolName,
+    toolCallId,
+    ...(sanitized !== undefined ? { partialResult: sanitized } : {}),
+  };
   emitAgentEvent({
     runId: ctx.params.runId,
     stream: "tool",
-    data: {
-      phase: "update",
-      name: toolName,
-      toolCallId,
-      partialResult: sanitized,
-    },
+    data: updateEventData,
   });
   void ctx.params.onAgentEvent?.({
     stream: "tool",
-    data: {
-      phase: "update",
-      name: toolName,
-      toolCallId,
-    },
+    data: updateEventData,
   });
 }
 
@@ -320,10 +327,8 @@ export async function handleToolExecutionEnd(
   }
   const pendingMediaUrls = ctx.state.pendingMessagingMediaUrls.get(toolCallId) ?? [];
   ctx.state.pendingMessagingMediaUrls.delete(toolCallId);
-  const startArgs =
-    startData?.args && typeof startData.args === "object"
-      ? (startData.args as Record<string, unknown>)
-      : {};
+  const startArgsRecord = toRecord(startData?.args);
+  const startArgs = startArgsRecord ?? {};
   const isMessagingSend =
     pendingMediaUrls.length > 0 ||
     (isMessagingTool(toolName) && isMessagingToolSendAction(toolName, startArgs));
@@ -343,27 +348,23 @@ export async function handleToolExecutionEnd(
     ctx.state.successfulCronAdds += 1;
   }
 
+  const resultEventData = {
+    phase: "result",
+    name: toolName,
+    toolCallId,
+    ...(startArgsRecord ? { args: startArgsRecord } : {}),
+    ...(meta ? { meta: { summary: meta } } : {}),
+    isError: isToolError,
+    ...(sanitizedResult !== undefined ? { result: sanitizedResult } : {}),
+  };
   emitAgentEvent({
     runId: ctx.params.runId,
     stream: "tool",
-    data: {
-      phase: "result",
-      name: toolName,
-      toolCallId,
-      meta,
-      isError: isToolError,
-      result: sanitizedResult,
-    },
+    data: resultEventData,
   });
   void ctx.params.onAgentEvent?.({
     stream: "tool",
-    data: {
-      phase: "result",
-      name: toolName,
-      toolCallId,
-      meta,
-      isError: isToolError,
-    },
+    data: resultEventData,
   });
 
   ctx.log.debug(

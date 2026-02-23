@@ -32,10 +32,7 @@ export type RelayMetricName =
   | "relay.message.closed"
   | "relay.message.notice"
   | "relay.message.ok"
-  | "relay.message.auth"
-  | "relay.circuit_breaker.open"
-  | "relay.circuit_breaker.close"
-  | "relay.circuit_breaker.half_open";
+  | "relay.message.auth";
 
 export type RateLimitMetricName = "rate_limit.per_sender" | "rate_limit.global";
 
@@ -63,9 +60,6 @@ type RelayMetrics = {
     ok: number;
     auth: number;
   };
-  circuitBreakerState: "closed" | "open" | "half_open";
-  circuitBreakerOpens: number;
-  circuitBreakerCloses: number;
 };
 
 // ============================================================================
@@ -209,9 +203,6 @@ export function createMetrics(onMetric?: OnMetricCallback): NostrMetrics {
           ok: 0,
           auth: 0,
         },
-        circuitBreakerState: "closed",
-        circuitBreakerOpens: 0,
-        circuitBreakerCloses: 0,
       };
       relays.set(url, relay);
     }
@@ -327,25 +318,6 @@ export function createMetrics(onMetric?: OnMetricCallback): NostrMetrics {
       case "relay.message.auth":
         if (relayUrl) {
           getOrCreateRelay(relayUrl).messagesReceived.auth += value;
-        }
-        break;
-      case "relay.circuit_breaker.open":
-        if (relayUrl) {
-          const r = getOrCreateRelay(relayUrl);
-          r.circuitBreakerState = "open";
-          r.circuitBreakerOpens += value;
-        }
-        break;
-      case "relay.circuit_breaker.close":
-        if (relayUrl) {
-          const r = getOrCreateRelay(relayUrl);
-          r.circuitBreakerState = "closed";
-          r.circuitBreakerCloses += value;
-        }
-        break;
-      case "relay.circuit_breaker.half_open":
-        if (relayUrl) {
-          getOrCreateRelay(relayUrl).circuitBreakerState = "half_open";
         }
         break;
 

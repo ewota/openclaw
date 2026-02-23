@@ -1,10 +1,13 @@
 # Changelog
 
-## 2026.2.16
+## 2026.2.22
 
 ### Changes
 
 - Version alignment with core OpenClaw release numbers.
+- NIP-63 migration completed for the Nostr plugin: protocol now uses NIP-44 encryption and
+  NIP-63 prompt/response events, with implicit `sender:{pubkey}` sessions plus explicit `s`-tag support.
+- Removed legacy NIP-04 transport handling in runtime paths; legacy `kind:4` events are now ignored.
 
 ## 2026.2.15
 
@@ -102,7 +105,7 @@ Initial release.
 
 ### Features
 
-- NIP-04 encrypted DM support (kind:4 events)
+- Legacy v1: NIP-04 encrypted DM support (kind:4 events)
 - Key validation (hex and nsec formats)
 - Multi-relay support with sequential fallback
 - Event signature verification
@@ -113,7 +116,7 @@ Initial release.
 ### Protocol Support
 
 - NIP-01: Basic event structure
-- NIP-04: Encrypted direct messages
+- Legacy v1: NIP-04 encrypted direct messages
 
 ### Planned for v2
 
