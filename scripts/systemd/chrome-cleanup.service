@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenClaw Chrome Browser Cleanup Daemon
+Documentation=https://github.com/openclaw/openclaw/tree/main/scripts
+After=openclaw-gateway.service
+
+[Service]
+Type=simple
+ExecStart=%h/.openclaw/browser/chrome-cleanup.sh daemon
+Restart=on-failure
+RestartSec=10
+Environment=HOME=%h
+
+[Install]
+WantedBy=default.target
